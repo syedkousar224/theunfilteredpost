@@ -126,18 +126,22 @@
 
   // ---------- editor ----------
   function resizeImage(file, max) {
+    // Read the file as a data: address (the site's security rules block blob: addresses).
     return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () {
-        var s = Math.min(1, max / Math.max(img.width, img.height));
-        var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.85));
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error('That file could not be read. Try another photo.')); };
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var s = Math.min(1, max / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+          var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = function () { reject(new Error('This photo format is not supported by your browser (iPhone HEIC photos need to be saved as JPG first). Try a JPG or PNG.')); };
+        img.src = fr.result;
       };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('That file is not an image we can read.')); };
-      img.src = url;
+      fr.readAsDataURL(file);
     });
   }
   function upload(file) {
