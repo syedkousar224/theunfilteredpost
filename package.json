@@ -1,0 +1,11 @@
+{
+  "name": "unfiltered-post",
+  "version": "1.0.0",
+  "description": "The Unfiltered Post: a small news website with an admin panel",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "dev": "STORE=memory node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "mongodb": "^6.8.0" },
+  "license": "UNLICENSED",
+  "private": true
+}
