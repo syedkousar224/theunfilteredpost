@@ -43,6 +43,14 @@ async function base(req) {
   return { settings, categories, catMap, origin, page: { settings, categories, ticker, origin, v: VERSION } };
 }
 
+// Content for the right-hand column on inner pages.
+async function sideData(excludeId) {
+  const latest = await db.articles.find(live(), { sort: { publishedAt: -1 }, limit: 8, projection: NOBODY });
+  const alsoRead = latest.filter((a) => a._id !== excludeId).slice(0, 5);
+  const mostRead = await db.articles.find({ ...live(), views: { $gt: 0 } }, { sort: { views: -1 }, limit: 5, projection: NOBODY });
+  return { alsoRead, mostRead };
+}
+
 const urlOf = (req) => new URL(req.url, 'http://x');
 const pageNo = (u) => Math.max(1, Math.min(200, parseInt(u.searchParams.get('page'), 10) || 1));
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -75,7 +83,7 @@ router.get('/article/:slug', async (req, res) => {
   if (!preview && req.method === 'GET') db.articles.updateOne({ _id: a._id }, { $inc: { views: 1 } }).catch(() => {});
   const related = await db.articles.find({ ...live(), category: a.category, _id: { $ne: a._id } }, { sort: { publishedAt: -1 }, limit: 3, projection: NOBODY });
   const comments = await db.comments.find({ articleId: a._id, status: 'approved' }, { sort: { createdAt: 1 }, limit: 200 });
-  const html = R.articlePage({ ...ctx, article: a, related, comments });
+  const html = R.articlePage({ ...ctx, ...(await sideData(a._id)), article: a, related, comments });
   res.html(html, 200, preview ? { 'Cache-Control': 'no-store' } : { 'Cache-Control': 'public, max-age=60' });
 });
 
@@ -86,7 +94,7 @@ router.get('/category/:slug', async (req, res) => {
   if (!category) return notFound(req, res, ctx);
   const page = pageNo(urlOf(req));
   const rows = await db.articles.find({ ...live(), category: category._id }, { sort: { publishedAt: -1 }, skip: (page - 1) * PAGE, limit: PAGE + 1, projection: NOBODY });
-  res.html(R.categoryPage({ ...ctx, category, items: rows.slice(0, PAGE), pg: page, hasMore: rows.length > PAGE }), 200, { 'Cache-Control': 'public, max-age=30' });
+  res.html(R.categoryPage({ ...ctx, ...(await sideData()), category, items: rows.slice(0, PAGE), pg: page, hasMore: rows.length > PAGE }), 200, { 'Cache-Control': 'public, max-age=30' });
 });
 
 // ---- search ----
@@ -100,14 +108,14 @@ router.get('/search', async (req, res) => {
     const re = { $regex: escRe(q), $options: 'i' };
     rows = await db.articles.find({ ...live(), $or: [{ title: re }, { summary: re }, { body: re }] }, { sort: { publishedAt: -1 }, skip: (page - 1) * PAGE, limit: PAGE + 1, projection: NOBODY });
   }
-  res.html(R.searchPage({ ...ctx, q, items: rows.slice(0, PAGE), pg: page, hasMore: rows.length > PAGE }));
+  res.html(R.searchPage({ ...ctx, ...(await sideData()), q, items: rows.slice(0, PAGE), pg: page, hasMore: rows.length > PAGE }));
 });
 
 // ---- about / contact / privacy come from Settings ----
 for (const [p, key, title] of [['/about', 'about', 'About us'], ['/contact', 'contact', 'Contact'], ['/privacy', 'privacy', 'Privacy']]) {
   router.get(p, async (req, res) => {
     const ctx = await base(req);
-    res.html(R.staticPage(ctx, title, ctx.settings[key] || '', p), 200, { 'Cache-Control': 'public, max-age=60' });
+    res.html(R.staticPage({ ...ctx, ...(await sideData()) }, title, ctx.settings[key] || '', p), 200, { 'Cache-Control': 'public, max-age=60' });
   });
 }
 

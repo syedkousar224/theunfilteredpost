@@ -102,6 +102,15 @@ function subscribeBox() {
     '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit">Subscribe</button></form><p class="form-msg" role="status" aria-live="polite"></p></section>';
 }
 
+function sideBlock(ctx) {
+  const { alsoRead = [], mostRead = [], catMap, settings: s } = ctx;
+  return '<aside class="side" aria-label="More from ' + esc(s.siteName) + '">' +
+    (alsoRead.length ? '<section class="also"><h2 class="section-title">Also read</h2>' + alsoRead.map((a) => '<article class="top-item"><div>' + kicker(a, catMap) + '<h3><a href="' + href(a) + '">' + esc(a.title) + '</a></h3><p class="meta">' + when(a, s.timezone) + '</p></div>' + thumb(a, 'sm') + '</article>').join('') + '</section>' : '') +
+    (mostRead.length ? '<section class="most"><h2 class="section-title">Most read</h2><ol>' + mostRead.map((a) => '<li><a href="' + href(a) + '">' + esc(a.title) + '</a></li>').join('') + '</ol></section>' : '') +
+    subscribeBox() + '</aside>';
+}
+function withSide(html, ctx) { return '<div class="with-side"><div class="main-col">' + html + '</div>' + sideBlock(ctx) + '</div>'; }
+
 // ---------- pages ----------
 function homePage(ctx) {
   const { lead, top, latest, mostRead, sections, catMap, settings: s } = ctx;
@@ -156,7 +165,7 @@ function articlePage(ctx) {
     '<label for="c-text">Comment</label><textarea id="c-text" name="text" rows="4" maxlength="1000" required></textarea>' +
     '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
     '<button type="submit">Post comment</button><p class="form-msg" role="status" aria-live="polite"></p>' +
-    '<p class="muted small">' + (s.moderateComments ? 'Comments appear after the editors have read them. ' : '') + 'Be respectful. Abusive comments are removed.</p></form></section>\n' + subscribeBox();
+    '<p class="muted small">' + (s.moderateComments ? 'Comments appear after the editors have read them. ' : '') + 'Be respectful. Abusive comments are removed.</p></form></section>\n';
 
   const ld = {
     '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title.slice(0, 110),
@@ -166,7 +175,7 @@ function articlePage(ctx) {
   };
   if (a.cover) ld.image = [origin + imgUrl(a.cover)];
 
-  return layout({ ...ctx.page, body: body, active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title,
+  return layout({ ...ctx.page, body: withSide(body, ctx), active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title,
     description: a.summary || Markup.plain(a.body).slice(0, 180), image: a.cover ? imgUrl(a.cover) : '', type: 'article', jsonld: ld });
 }
 
@@ -183,19 +192,19 @@ function categoryPage(ctx) {
   const { category, items, pg: page, hasMore, catMap, settings: s } = ctx;
   const body = '<div class="listing"><header class="list-head"><h1>' + esc(category.name) + '</h1></header>' +
     (items.length ? listRows(items, catMap, s.timezone) + pager('/category/' + category.slug, page, hasMore) : '<p class="muted">No stories in this section yet.</p>') + '</div>';
-  return layout({ ...ctx.page, body, active: category.slug, path: '/category/' + category.slug + (page > 1 ? '?page=' + page : ''), title: category.name, description: 'The latest ' + category.name + ' news from ' + s.siteName + '.' });
+  return layout({ ...ctx.page, body: withSide(body, ctx), active: category.slug, path: '/category/' + category.slug + (page > 1 ? '?page=' + page : ''), title: category.name, description: 'The latest ' + category.name + ' news from ' + s.siteName + '.' });
 }
 
 function searchPage(ctx) {
   const { q, items, pg: page, hasMore, catMap, settings: s } = ctx;
   const body = '<div class="listing"><header class="list-head"><h1>Search</h1><form class="search" action="/search" method="get" role="search"><label class="sr" for="q">Search the news</label><input id="q" name="q" value="' + esc(q) + '" maxlength="80" placeholder="Search stories" autofocus><button type="submit">Search</button></form></header>' +
     (q ? (items.length ? '<p class="muted">Results for &ldquo;' + esc(q) + '&rdquo;</p>' + listRows(items, catMap, s.timezone) + pager('/search?q=' + encodeURIComponent(q), page, hasMore) : '<p class="muted">Nothing found for &ldquo;' + esc(q) + '&rdquo;. Try different words.</p>') : '') + '</div>';
-  return layout({ ...ctx.page, body, path: '/search', title: 'Search', noindex: true });
+  return layout({ ...ctx.page, body: withSide(body, ctx), path: '/search', title: 'Search', noindex: true });
 }
 
 function staticPage(ctx, title, markup, path) {
   const body = '<article class="story plain"><header class="story-head"><h1>' + esc(title) + '</h1></header><div class="prose">' + Markup.render(markup) + '</div></article>';
-  return layout({ ...ctx.page, body, path, title });
+  return layout({ ...ctx.page, body: withSide(body, ctx), path, title });
 }
 
 function notFoundPage(ctx) {
