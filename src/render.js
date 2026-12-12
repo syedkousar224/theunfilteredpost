@@ -47,9 +47,9 @@ function layout(o) {
   const canonical = o.origin + (o.path || '/');
   const nav = o.categories.map((c) => '<a href="/category/' + esc(c.slug) + '"' + (o.active === c.slug ? ' aria-current="page"' : '') + '>' + esc(c.name) + '</a>').join('');
   const ticker = o.ticker && o.ticker.length
-    ? '<div class="ticker" role="region" aria-label="Breaking news"><span class="mark">Breaking</span><div class="ticker-viewport"><div class="ticker-track' + (o.ticker.length > 1 ? ' run' : '') + '">' +
-      o.ticker.concat(o.ticker.length > 1 ? o.ticker : []).map((t, i) => '<a href="' + href(t) + '"' + (i >= o.ticker.length ? ' aria-hidden="true" tabindex="-1"' : '') + '>' + esc(t.title) + '</a>').join('') +
-      '</div></div></div>'
+    ? '<div class="ticker" role="region" aria-label="Breaking news"><span class="mark">Breaking</span><div class="ticker-viewport"><div class="ticker-track">' +
+      o.ticker.map((t) => '<a href="' + href(t) + '">' + esc(t.title) + '</a>').join('') +
+      '</div></div><button type="button" class="ticker-pause" aria-label="Pause the breaking news bar" hidden>Pause</button></div>'
     : '';
 
   return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
@@ -69,6 +69,7 @@ function layout(o) {
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
     '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">\n' +
     '<link rel="stylesheet" href="' + asset('css/site.css') + '?v=' + o.v + '">\n' +
+    (o.headStyle ? '<style nonce="' + esc(o.nonce || '') + '">' + o.headStyle + '</style>\n' : '') +
     (o.jsonld ? '<script type="application/ld+json">' + jsonLd(o.jsonld) + '</script>\n' : '') +
     '</head>\n<body>\n<a class="skip" href="#main">Skip to the news</a>\n' +
     '<header class="masthead">\n<div class="wrap">\n<div class="utility"><span class="today">' + esc(today(s.timezone)) + '</span><span class="util-links"><a href="/search">Search</a><a href="/#subscribe">Newsletter</a><a href="/rss.xml">RSS</a></span></div>\n' +
@@ -141,20 +142,35 @@ function homePage(ctx) {
   return layout({ ...ctx.page, body: html, active: 'home', path: '/', title: '' });
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+const LOOK_DEFAULT = { hc: '', sc: '', bc: '', hs: 'normal', ss: 'normal', bs: 'normal', bf: 'serif', cm: 'wide', ha: 'left' };
+function lookOf(a) { return { ...LOOK_DEFAULT, ...(a.look || {}) }; }
+function lookClasses(l) {
+  return ' hs-' + l.hs + ' ss-' + l.ss + ' bs-' + l.bs + ' bf-' + l.bf + ' cm-' + l.cm + ' ha-' + l.ha;
+}
+function lookCss(l) {
+  const out = [];
+  if (HEX.test(l.hc)) out.push('.story-head h1{color:' + l.hc + '}');
+  if (HEX.test(l.sc)) out.push('.story-head .dek{color:' + l.sc + '}');
+  if (HEX.test(l.bc)) out.push('.story .prose,.story .prose p,.story .prose li,.story .prose blockquote{color:' + l.bc + '}');
+  return out.join('');
+}
+
 function articlePage(ctx) {
   const { article: a, catMap, related, comments, settings: s, origin } = ctx;
   const c = catMap[a.category];
+  const look = lookOf(a);
   const share = (u, t) => {
     const url = encodeURIComponent(origin + '/article/' + a.slug), txt = encodeURIComponent(a.title);
     return { wa: 'https://wa.me/?text=' + txt + '%20' + url, fb: 'https://www.facebook.com/sharer/sharer.php?u=' + url, x: 'https://twitter.com/intent/tweet?text=' + txt + '&url=' + url, tg: 'https://t.me/share/url?url=' + url + '&text=' + txt };
   };
   const sh = share();
   const body =
-    '<article class="story">\n<header class="story-head">' + (c ? '<a class="kicker" href="/category/' + esc(c.slug) + '">' + esc(c.name) + '</a>' : '') +
+    '<article class="story' + lookClasses(look) + '">\n<header class="story-head">' + (c ? '<a class="kicker" href="/category/' + esc(c.slug) + '">' + esc(c.name) + '</a>' : '') +
     '<h1>' + esc(a.title) + '</h1>' + (a.summary ? '<p class="dek">' + esc(a.summary) + '</p>' : '') +
     '<p class="byline">' + (a.author ? '<b>' + esc(a.author) + '</b> &middot; ' : '') + '<time datetime="' + new Date(a.publishedAt).toISOString() + '">' + esc(fmtTime(a.publishedAt, s.timezone)) + '</time> &middot; ' + readMins(a.body) + ' min read' +
     (a.updatedAt && new Date(a.updatedAt) - new Date(a.publishedAt) > 3600e3 ? ' &middot; Updated ' + esc(fmtDate(a.updatedAt, s.timezone)) : '') + '</p></header>\n' +
-    (a.cover ? '<figure class="cover"><img src="' + imgUrl(a.cover) + '" alt="' + esc(a.coverCaption || '') + '" fetchpriority="high">' + (a.coverCaption ? '<figcaption>' + esc(a.coverCaption) + '</figcaption>' : '') + '</figure>' : '') +
+    (a.cover && look.cm !== 'hide' ? '<figure class="cover"><img src="' + imgUrl(a.cover) + '" alt="' + esc(a.coverCaption || '') + '" fetchpriority="high">' + (a.coverCaption ? '<figcaption>' + esc(a.coverCaption) + '</figcaption>' : '') + '</figure>' : '') +
     '<div class="share" aria-label="Share this story"><span>Share</span><a href="' + esc(sh.wa) + '" target="_blank" rel="noopener">WhatsApp</a><a href="' + esc(sh.fb) + '" target="_blank" rel="noopener">Facebook</a><a href="' + esc(sh.x) + '" target="_blank" rel="noopener">X</a><a href="' + esc(sh.tg) + '" target="_blank" rel="noopener">Telegram</a><button type="button" data-copy="' + esc(origin + '/article/' + a.slug) + '">Copy link</button></div>\n' +
     '<div class="prose">' + Markup.render(a.body) + '</div>\n</article>\n' +
     (related.length ? '<section class="related"><h2 class="section-title">More in ' + esc(c ? c.name : 'the news') + '</h2><div class="rel-grid">' + related.map((r) => '<article>' + thumb(r, 'wide') + '<h3><a href="' + href(r) + '">' + esc(r.title) + '</a></h3><p class="meta">' + when(r, s.timezone) + '</p></article>').join('') + '</div></section>\n' : '') +
@@ -175,7 +191,7 @@ function articlePage(ctx) {
   };
   if (a.cover) ld.image = [origin + imgUrl(a.cover)];
 
-  return layout({ ...ctx.page, body: withSide(body, ctx), active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title,
+  return layout({ ...ctx.page, body: withSide(body, ctx), active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title, headStyle: lookCss(look),
     description: a.summary || Markup.plain(a.body).slice(0, 180), image: a.cover ? imgUrl(a.cover) : '', type: 'article', jsonld: ld });
 }
 
@@ -212,4 +228,4 @@ function notFoundPage(ctx) {
   return layout({ ...ctx.page, body, title: 'Page not found', noindex: true, path: '/' });
 }
 
-module.exports = { DEFAULTS, homePage, articlePage, categoryPage, searchPage, staticPage, notFoundPage, esc, fmtDate };
+module.exports = { LOOK_DEFAULT, DEFAULTS, homePage, articlePage, categoryPage, searchPage, staticPage, notFoundPage, esc, fmtDate };

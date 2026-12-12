@@ -44,4 +44,41 @@
       else window.prompt('Copy this link', url);
     });
   });
+
+  // Breaking news bar: repeat the headlines until they fill the width, then scroll them forever.
+  (function () {
+    var bar = document.querySelector('.ticker');
+    if (!bar) return;
+    var track = bar.querySelector('.ticker-track'), view = bar.querySelector('.ticker-viewport'), btn = bar.querySelector('.ticker-pause');
+    var originals = Array.prototype.slice.call(track.children);
+    function build() {
+      bar.classList.remove('live');
+      while (track.children.length > originals.length) track.removeChild(track.lastChild);
+      var unit = track.scrollWidth;
+      if (!unit) return;
+      var copies = Math.max(1, Math.ceil(view.clientWidth / unit));
+      // Make the whole track two identical halves; sliding by half a track loops without a jump.
+      var halves = [];
+      for (var h = 0; h < 2; h++) for (var c = 0; c < copies; c++) halves.push(h * copies + c);
+      var first = true;
+      halves.forEach(function (i) {
+        if (first && i === 0) { first = false; return; }
+        originals.forEach(function (n) {
+          var x = n.cloneNode(true); x.setAttribute('aria-hidden', 'true'); x.setAttribute('tabindex', '-1'); track.appendChild(x);
+        });
+      });
+      // about 70 pixels per second
+      track.style.setProperty('--ticker-time', Math.max(12, Math.round((track.scrollWidth / 2) / 70)) + 's');
+      bar.style.setProperty('--ticker-time', Math.max(12, Math.round((track.scrollWidth / 2) / 70)) + 's');
+      bar.classList.add('live');
+      if (btn) btn.hidden = false;
+    }
+    build();
+    var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(build, 250); });
+    if (btn) btn.addEventListener('click', function () {
+      var p = bar.classList.toggle('paused');
+      btn.textContent = p ? 'Play' : 'Pause';
+      btn.setAttribute('aria-label', p ? 'Play the breaking news bar' : 'Pause the breaking news bar');
+    });
+  })();
 })();

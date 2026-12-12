@@ -2,7 +2,7 @@
 //   blank line = new paragraph          ## Heading   ### Subheading
 //   > quote                             - list item (one per line)
 //   ![caption](/img/ID)  image          @[video](https://youtu.be/ID)  video
-//   **bold**  *italic*  [text](https://link)
+//   **bold**  *italic*  [text](https://link)  {red|coloured words}  {hl|highlighted words}
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Markup = factory();
@@ -33,6 +33,8 @@
     });
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    // {red|some words} colours text, {hl|some words} highlights it. Only these fixed names work.
+    s = s.replace(/\{(red|orange|green|blue|purple|grey|hl)\|([^{}]+)\}/g, '<span class="tc-$1">$2</span>');
     return s;
   }
 
@@ -89,6 +91,7 @@
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/@\[video\]\([^)]*\)/g, '')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\{(?:red|orange|green|blue|purple|grey|hl)\|([^{}]+)\}/g, '$1')
       .replace(/^(#{2,3}\s+|>\s?|[-*]\s+)/gm, '')
       .replace(/[*_]/g, '')
       .replace(/\s+/g, ' ')

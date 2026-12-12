@@ -49,16 +49,19 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .catnav a:hover { text-decoration: none; border-bottom-color: var(--ink); }
 .catnav a[aria-current] { border-bottom-color: var(--ink); }
 
-/* breaking ticker */
+/* breaking ticker: moves on its own; the script below builds the loop */
 .ticker { display: flex; align-items: stretch; background: var(--band); border-bottom: 1px solid var(--rule); overflow: hidden; }
 .mark { display: inline-block; background: var(--mark); color: var(--on-mark); font-weight: 800; font-size: 0.85rem; padding: 2px 9px; border-radius: 2px; }
 .ticker > .mark { align-self: center; margin: 0 12px 0 20px; flex: none; padding: 5px 11px; }
-.ticker-viewport { overflow: hidden; flex: 1; display: flex; align-items: center; }
-.ticker-track { display: flex; gap: 40px; white-space: nowrap; padding: 9px 0; font-weight: 600; font-size: 0.95rem; }
-.ticker-track.run { animation: scroll 38s linear infinite; padding-right: 40px; }
-.ticker-track:hover { animation-play-state: paused; }
-@keyframes scroll { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .ticker-track.run { animation: none; } .ticker-viewport { overflow-x: auto; } }
+.ticker-viewport { overflow-x: auto; flex: 1; display: flex; align-items: center; scrollbar-width: thin; }
+.ticker-track { display: flex; flex: none; white-space: nowrap; padding: 9px 0; font-weight: 600; font-size: 0.95rem; }
+.ticker-track a { margin-right: 44px; flex: none; }
+.ticker.live .ticker-viewport { overflow: hidden; }
+.ticker.live .ticker-track { animation: ticker-scroll var(--ticker-time, 40s) linear infinite; will-change: transform; }
+.ticker.live:hover .ticker-track, .ticker.live:focus-within .ticker-track, .ticker.paused .ticker-track { animation-play-state: paused; }
+@keyframes ticker-scroll { to { transform: translateX(-50%); } }
+.ticker-pause { align-self: center; margin: 0 14px 0 8px; flex: none; background: none; color: var(--muted); border: 1px solid var(--rule); border-radius: 2px; padding: 3px 9px; font-size: 0.8rem; font-weight: 700; }
+.ticker-pause:hover { background: none; color: var(--ink); border-color: var(--ink); }
 
 main.wrap { padding-top: 26px; padding-bottom: 56px; }
 
@@ -105,6 +108,22 @@ h1, h2, h3 { font-family: var(--head); margin: 0; }
 .cat-first h3 { font-size: 1.4rem; }
 .cat-grid p:not(.meta) { font-family: var(--text); color: var(--muted); margin: 6px 0 0; }
 .cat-item { border-top: 1px solid var(--rule); padding-top: 12px; }
+
+/* custom story look (set per story in the admin editor) */
+.story.hs-small .story-head h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); }
+.story.hs-large .story-head h1 { font-size: clamp(2.5rem, 6.5vw, 4.4rem); }
+.story.hs-xl .story-head h1 { font-size: clamp(2.8rem, 8vw, 5.4rem); line-height: 0.98; }
+.story.ss-small .dek { font-size: 1rem; }
+.story.ss-large .dek { font-size: 1.5rem; }
+.story.bs-small .prose { font-size: 1.05rem; }
+.story.bs-large .prose { font-size: 1.38rem; }
+.story.bf-sans .prose { font-family: var(--ui); }
+.story.ha-center .story-head { text-align: center; }
+.story.cm-full .cover img { max-height: none; height: auto; object-fit: contain; }
+/* coloured words inside a story: {red|words} */
+.tc-red { color: #c62828; } .tc-orange { color: #b45309; } .tc-green { color: #1b7a3d; } .tc-blue { color: #1540c2; } .tc-purple { color: #7b3fc4; } .tc-grey { color: #566170; }
+.tc-hl { background: var(--mark); color: var(--on-mark); padding: 0 3px; border-radius: 2px; }
+@media (prefers-color-scheme: dark) { .tc-red { color: #ff8a80; } .tc-orange { color: #ffb74d; } .tc-green { color: #6fd49b; } .tc-blue { color: #93b3ff; } .tc-purple { color: #d0aaff; } .tc-grey { color: #9aa5b3; } }
 
 /* subscribe */
 .subscribe { background: var(--band); padding: 22px; border-top: 3px solid var(--ink); }

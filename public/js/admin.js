@@ -153,89 +153,299 @@
   }
   function localInput(d) { var x = new Date(d || Date.now()); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
 
+  // A proper pop-up form (replaces the browser's plain prompt boxes).
+  function modal(title, fields, okText) {
+    return new Promise(function (resolve) {
+      var dlg = h('dialog', { class: 'modal' });
+      var form = h('form', { method: 'dialog' });
+      var inputs = {}, done = false;
+      form.appendChild(h('h2', { text: title }));
+      fields.forEach(function (f, i) {
+        var inp = h('input', { type: f.type || 'text', id: 'mf' + i, placeholder: f.placeholder || '', value: f.value || '' });
+        inputs[f.name] = inp;
+        form.appendChild(h('label', { for: 'mf' + i }, f.label));
+        form.appendChild(inp);
+        if (f.help) form.appendChild(h('p', { class: 'muted small', text: f.help }));
+      });
+      form.appendChild(h('div', { class: 'modal-actions' },
+        h('button', { type: 'button', class: 'ghost', onclick: function () { dlg.close(); } }, 'Cancel'),
+        h('button', { type: 'submit' }, okText || 'OK')));
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); done = true;
+        var v = {}; for (var k in inputs) v[k] = inputs[k].value.trim();
+        dlg.close(); resolve(v);
+      });
+      dlg.addEventListener('close', function () { dlg.remove(); if (!done) resolve(null); });
+      dlg.appendChild(form); document.body.appendChild(dlg); dlg.showModal();
+      var first = form.querySelector('input'); if (first) first.focus();
+    });
+  }
+
+  var LOOK = { hc: '', sc: '', bc: '', hs: 'normal', ss: 'normal', bs: 'normal', bf: 'serif', cm: 'wide', ha: 'left' };
+  var PALETTE = [['red', 'Red'], ['orange', 'Orange'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['grey', 'Grey']];
+
+  // How readable is a colour on the site's light (#ffffff) and dark (#0f1318) pages?
+  function lum(hex) {
+    var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrast(hex, bgHex) { var a = lum(hex), b = lum(bgHex); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
+  function readNote(hex) {
+    var bad = [];
+    if (contrast(hex, '#ffffff') < 3) bad.push('light mode');
+    if (contrast(hex, '#0f1318') < 3) bad.push('dark mode');
+    return bad.length ? 'Hard to read in ' + bad.join(' and ') + '. Pick a stronger colour.' : '';
+  }
+
   function editor(main, id) {
-    var art = { title: '', summary: '', body: '', author: me.name, category: '', cover: '', coverCaption: '', status: 'draft', featured: false, breaking: false, slug: '', publishedAt: null };
+    var art = { title: '', summary: '', body: '', author: me.name, category: '', cover: '', coverCaption: '', status: 'draft', featured: false, breaking: false, slug: '', publishedAt: null, look: {} };
     var cats = [];
     Promise.all([api('GET', '/api/categories'), id ? api('GET', '/api/articles/' + id) : Promise.resolve(null)]).then(function (r) {
       cats = r[0].items; if (r[1]) art = r[1].article;
+      art.look = Object.assign({}, LOOK, art.look || {});
       build();
     }).catch(fail);
 
     function build() {
       clear(main);
-      var title = h('input', { type: 'text', id: 'title', class: 'headline', maxlength: 200, value: art.title, placeholder: 'Headline' });
+      var L = art.look, dirty = false, tab = 'write', dateTouched = false;
+      var vis = art.status === 'published' ? 'live' : 'draft';
+
+      // ----- fields -----
+      var title = h('input', { type: 'text', id: 'title', class: 'headline', maxlength: 200, value: art.title, placeholder: 'Write the headline' });
+      var titleCount = h('span', { class: 'count' });
       var summary = h('textarea', { id: 'summary', rows: 2, maxlength: 300, placeholder: 'One or two sentences that sum up the story' }); summary.value = art.summary;
-      var body = h('textarea', { id: 'body' }); body.value = art.body;
-      var preview = h('div', { class: 'preview', hidden: true });
+      var summaryCount = h('span', { class: 'count' });
+      var body = h('textarea', { id: 'body', placeholder: 'Write the story here. Leave a blank line between paragraphs.' }); body.value = art.body;
+      var preview = h('div', { class: 'pv', hidden: true });
       var category = h('select', { id: 'category' }, h('option', { value: '' }, 'Choose a section'), cats.map(function (c) { return h('option', { value: c._id }, c.name); })); category.value = art.category || '';
       var author = h('input', { type: 'text', id: 'author', maxlength: 80, value: art.author });
-      var status = h('select', { id: 'status' }, h('option', { value: 'draft' }, 'Draft (not public)'), h('option', { value: 'published' }, 'Published')); status.value = art.status;
-      var date = h('input', { type: 'datetime-local', id: 'date', value: localInput(art.publishedAt) });
       var slug = h('input', { type: 'text', id: 'slug', value: art.slug || '', placeholder: 'made from the headline' });
       var featured = h('input', { type: 'checkbox', id: 'featured' }); featured.checked = !!art.featured;
       var breaking = h('input', { type: 'checkbox', id: 'breaking' }); breaking.checked = !!art.breaking;
-      var caption = h('input', { type: 'text', id: 'caption', maxlength: 200, value: art.coverCaption || '', placeholder: 'Photo caption and credit' });
+      var caption = h('input', { type: 'text', id: 'caption', maxlength: 200, value: art.coverCaption || '', placeholder: 'For example: Snow in Gulmarg. Photo: Name' });
+      var date = h('input', { type: 'datetime-local', id: 'date', value: localInput(art.publishedAt) });
+      var dateBox = h('div');
+      var chip = h('span', { class: 'chip' });
+      var dirtyNote = h('span', { class: 'muted small', style: 'margin-right:10px' });
+      var saveBtns = [];
+
+      function statusText() {
+        if (!art._id) return 'New story';
+        if (art.status !== 'published') return 'Draft';
+        return new Date(art.publishedAt) > new Date() ? 'Scheduled' : 'Live';
+      }
+      function primaryLabel() {
+        if (vis === 'draft') return 'Save draft';
+        var future = date.value && new Date(date.value) > new Date() && (dateTouched || !art._id || art.status !== 'published');
+        if (future) return 'Schedule story';
+        return art.status === 'published' ? 'Save changes' : 'Publish now';
+      }
+      function updateBar() {
+        chip.textContent = statusText(); chip.className = 'chip ' + statusText().toLowerCase().replace(' ', '-');
+        dirtyNote.textContent = dirty ? 'Unsaved changes' : '';
+        saveBtns.forEach(function (b) { b.textContent = primaryLabel(); });
+        dateBox.hidden = vis !== 'live';
+        titleCount.textContent = title.value.length + ' / 200' + (title.value.length > 90 ? ' - long headlines get cut off on Google' : '');
+        summaryCount.textContent = summary.value.length + ' / 300';
+      }
+      function mark() { if (!dirty) { dirty = true; window.onbeforeunload = function () { return 'You have unsaved changes.'; }; } updateBar(); if (tab === 'preview') drawPreview(); }
+      [title, summary, body, category, author, slug, featured, breaking, caption].forEach(function (el) { el.addEventListener('input', mark); el.addEventListener('change', mark); });
+      date.addEventListener('input', function () { dateTouched = true; mark(); });
+
+      // ----- toolbar -----
+      function afterEdit() { body.focus(); mark(); }
+      function wrap(before, after, ph) {
+        var s0 = body.selectionStart, e0 = body.selectionEnd, v = body.value, sel = v.slice(s0, e0) || ph || 'text';
+        body.value = v.slice(0, s0) + before + sel + after + v.slice(e0);
+        body.selectionStart = s0 + before.length; body.selectionEnd = s0 + before.length + sel.length; afterEdit();
+      }
+      function lineStart(prefix) {
+        var s0 = body.selectionStart, v = body.value, ls = v.lastIndexOf('\n', s0 - 1) + 1;
+        body.value = v.slice(0, ls) + prefix + v.slice(ls); body.selectionStart = body.selectionEnd = s0 + prefix.length; afterEdit();
+      }
+      function insertBlock(text) {
+        var s0 = body.selectionStart, v = body.value;
+        var pre = s0 > 0 && v.slice(s0 - 2, s0) !== '\n\n' ? (v[s0 - 1] === '\n' ? '\n' : '\n\n') : '';
+        body.value = v.slice(0, s0) + pre + text + '\n\n' + v.slice(s0); afterEdit();
+      }
+      function tb(label, tip, fn, cls) { return h('button', { type: 'button', class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, onclick: fn }, label); }
+      var colorSel = h('select', { class: 'tb', title: 'Colour the selected words', 'aria-label': 'Colour the selected words', onchange: function () { if (colorSel.value) wrap('{' + colorSel.value + '|', '}'); colorSel.selectedIndex = 0; } },
+        h('option', { value: '' }, 'Text colour'), PALETTE.map(function (c) { return h('option', { value: c[0] }, c[1]); }));
+      var tools = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+        h('div', { class: 'tgroup' }, h('span', { class: 'tlabel', text: 'Text' }),
+          tb('Heading', 'Big heading for a new part of the story', function () { lineStart('## '); }),
+          tb('Subheading', 'Smaller heading', function () { lineStart('### '); }),
+          tb('Bold', 'Make the selected words bold (Ctrl+B)', function () { wrap('**', '**'); }, 'b'),
+          tb('Italic', 'Make the selected words italic (Ctrl+I)', function () { wrap('*', '*'); }, 'i')),
+        h('div', { class: 'tgroup' }, h('span', { class: 'tlabel', text: 'Colour' }), colorSel,
+          tb('Highlight', 'Highlight the selected words in yellow', function () { wrap('{hl|', '}'); })),
+        h('div', { class: 'tgroup' }, h('span', { class: 'tlabel', text: 'Blocks' }),
+          tb('Quote', 'Turn this line into a pull quote', function () { lineStart('> '); }),
+          tb('Bullet list', 'Start a bullet list: one point per line', function () { lineStart('- '); }),
+          tb('Link', 'Make the selected words a link', function () {
+            var hasSel = body.selectionStart !== body.selectionEnd;
+            var fields = (hasSel ? [] : [{ name: 'text', label: 'Words to show', placeholder: 'full statement' }]).concat([{ name: 'url', label: 'Web address', placeholder: 'https://example.com/page' }]);
+            modal('Add a link', fields, 'Add link').then(function (v) {
+              if (!v || !v.url) return;
+              if (!/^https?:\/\//i.test(v.url)) return toast('The address must start with https://', true);
+              if (hasSel) wrap('[', '](' + v.url + ')'); else insertInline('[' + (v.text || v.url) + '](' + v.url + ')');
+            });
+          })),
+        h('div', { class: 'tgroup' }, h('span', { class: 'tlabel', text: 'Media' }),
+          tb('Photo', 'Upload a photo and place it in the story', function () {
+            pickFile(function (f) {
+              toast('Uploading the photo...');
+              upload(f).then(function (r) {
+                modal('Photo caption', [{ name: 'caption', label: 'Caption (optional)', placeholder: 'Rain in Srinagar. Photo: Name', help: 'Shown under the photo. A credit is good practice.' }], 'Add photo').then(function (v) {
+                  if (v) { insertBlock('![' + v.caption.replace(/[\]\n]/g, ' ') + '](' + r.url + ')'); toast('Photo added'); }
+                });
+              }).catch(fail);
+            });
+          }),
+          tb('Video', 'Embed a YouTube or Vimeo video', function () {
+            modal('Add a video', [{ name: 'url', label: 'YouTube or Vimeo link', placeholder: 'https://www.youtube.com/watch?v=...', help: 'Paste the link from the video page. The video plays inside the story.' }], 'Add video').then(function (v) {
+              if (!v || !v.url) return;
+              if (!/(youtube\.com|youtu\.be|vimeo\.com)\//i.test(v.url)) return toast('Only YouTube and Vimeo links work.', true);
+              insertBlock('@[video](' + v.url + ')');
+            });
+          })));
+      function insertInline(text) { var s0 = body.selectionStart, v = body.value; body.value = v.slice(0, s0) + text + v.slice(s0); afterEdit(); }
+      body.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); wrap('**', '**'); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') { e.preventDefault(); wrap('*', '*'); }
+      });
+
+      // ----- tabs and preview -----
+      var tabWrite = h('button', { type: 'button', role: 'tab', class: 'tab on', onclick: function () { setTab('write'); } }, 'Write');
+      var tabPrev = h('button', { type: 'button', role: 'tab', class: 'tab', onclick: function () { setTab('preview'); } }, 'Preview');
+      function setTab(t) {
+        tab = t; tools.hidden = body.hidden = t !== 'write'; preview.hidden = t !== 'preview';
+        tabWrite.className = 'tab' + (t === 'write' ? ' on' : ''); tabPrev.className = 'tab' + (t === 'preview' ? ' on' : '');
+        if (t === 'preview') drawPreview();
+      }
+      function drawPreview() {
+        clear(preview);
+        preview.className = 'pv hs-' + L.hs + ' ss-' + L.ss + ' bs-' + L.bs + ' bf-' + L.bf + ' ha-' + L.ha;
+        var h1 = h('h1', { text: title.value || 'Your headline appears here' }); if (L.hc) h1.style.color = L.hc;
+        var dek = summary.value ? h('p', { class: 'pv-dek', text: summary.value }) : null; if (dek && L.sc) dek.style.color = L.sc;
+        var by = h('p', { class: 'pv-by', text: (author.value || 'Byline') + ' - ' + new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) });
+        var fig = art.cover && L.cm !== 'hide' ? h('figure', { class: 'pv-cover' + (L.cm === 'full' ? ' full' : '') }, h('img', { src: '/img/' + art.cover, alt: '' }), caption.value ? h('figcaption', { text: caption.value }) : null) : null;
+        var bd = h('div', { class: 'pv-body' }); bd.innerHTML = window.Markup.render(body.value) || '<p class="muted">The story is empty.</p>'; if (L.bc) bd.style.color = L.bc;
+                add(preview, [h1, dek, by, fig, bd]);
+      }
+
+      // ----- cover photo -----
       var coverBox = h('div', { class: 'cover-box' });
       function drawCover() {
         clear(coverBox);
-        if (art.cover) coverBox.appendChild(h('img', { src: '/img/' + art.cover, alt: '' }));
-        coverBox.appendChild(h('button', { type: 'button', class: 'ghost', onclick: function () { pickFile(function (f) { toast('Uploading...'); upload(f).then(function (r) { art.cover = r.id; drawCover(); toast('Photo added'); }).catch(fail); }); } }, art.cover ? 'Replace photo' : 'Add cover photo'));
-        if (art.cover) coverBox.appendChild(h('button', { type: 'button', class: 'ghost', style: 'margin-left:6px', onclick: function () { art.cover = ''; drawCover(); } }, 'Remove'));
+        if (art.cover) coverBox.appendChild(h('img', { src: '/img/' + art.cover, alt: 'Current cover photo' }));
+        
+        coverBox.appendChild(h('button', { type: 'button', class: 'ghost', onclick: function () {
+          pickFile(function (f) { toast('Uploading the photo...'); upload(f).then(function (r) { art.cover = r.id; drawCover(); mark(); toast('Cover photo added'); }).catch(fail); });
+        } }, art.cover ? 'Replace photo' : 'Add cover photo'));
+        if (art.cover) coverBox.appendChild(h('button', { type: 'button', class: 'ghost', style: 'margin-left:6px', onclick: function () { art.cover = ''; drawCover(); mark(); } }, 'Remove'));
       }
       drawCover();
 
-      function wrap(before, after) {
-        var s = body.selectionStart, e = body.selectionEnd, v = body.value, sel = v.slice(s, e) || 'text';
-        body.value = v.slice(0, s) + before + sel + after + v.slice(e);
-        body.focus(); body.selectionStart = s + before.length; body.selectionEnd = s + before.length + sel.length; refresh();
+      // ----- text style bar (above the headline) -----
+      var warnLine = h('p', { class: 'stylewarn' });
+      var swatches = [];
+      function refreshWarn() {
+        var names = { hc: 'headline', sc: 'summary', bc: 'story text' }, bad = [];
+        swatches.forEach(function (sw) { var w = L[sw.key] ? readNote(L[sw.key]) : ''; sw.box.className = 'swatch' + (w ? ' bad' : ''); sw.box.title = w || ''; if (w) bad.push(names[sw.key]); });
+        warnLine.textContent = bad.length ? 'Hard to read on the light or dark site: ' + bad.join(', ') + '. Choose a stronger colour.' : '';
       }
-      function lineStart(prefix) {
-        var s = body.selectionStart, v = body.value, ls = v.lastIndexOf('\n', s - 1) + 1;
-        body.value = v.slice(0, ls) + prefix + v.slice(ls); body.focus(); body.selectionStart = body.selectionEnd = s + prefix.length; refresh();
+      function swatch(key, label) {
+        var inp = h('input', { type: 'color', value: L[key] || '#000000', title: label + ' colour', 'aria-label': label + ' colour' });
+        var x = h('button', { type: 'button', class: 'x', title: 'Back to the default colour', 'aria-label': 'Reset ' + label + ' colour', onclick: function () { L[key] = ''; paint(); mark(); } }, '×');
+        var box = h('span', { class: 'swatch' }, h('label', { class: 'mini' }, 'Colour'), inp, x);
+        function paint() { inp.className = L[key] ? '' : 'unset'; x.hidden = !L[key]; if (!L[key]) inp.value = '#000000'; refreshWarn(); }
+        inp.addEventListener('input', function () { L[key] = inp.value; paint(); mark(); });
+        swatches.push({ key: key, box: box });
+        setTimeout(paint, 0);
+        return box;
       }
-      function insertBlock(text) {
-        var s = body.selectionStart, v = body.value;
-        var pre = s > 0 && v.slice(s - 2, s) !== '\n\n' ? (v[s - 1] === '\n' ? '\n' : '\n\n') : '';
-        body.value = v.slice(0, s) + pre + text + '\n\n' + v.slice(s); body.focus(); refresh();
+      function sel(key, label, opts) {
+        var el = h('select', { 'aria-label': label, title: label }, opts.map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+        el.value = L[key]; el.addEventListener('change', function () { L[key] = el.value; mark(); });
+        return h('label', { class: 'mini' }, label, el);
       }
-      var tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': 'Formatting' },
-        h('button', { type: 'button', onclick: function () { lineStart('## '); } }, 'Heading'),
-        h('button', { type: 'button', onclick: function () { lineStart('### '); } }, 'Subheading'),
-        h('button', { type: 'button', onclick: function () { wrap('**', '**'); } }, 'Bold'),
-        h('button', { type: 'button', onclick: function () { wrap('*', '*'); } }, 'Italic'),
-        h('button', { type: 'button', onclick: function () { lineStart('> '); } }, 'Quote'),
-        h('button', { type: 'button', onclick: function () { lineStart('- '); } }, 'List'),
-        h('button', { type: 'button', onclick: function () { var u = window.prompt('Link address (https://...)'); if (u) wrap('[', '](' + u.trim() + ')'); } }, 'Link'),
-        h('button', { type: 'button', onclick: function () { pickFile(function (f) { toast('Uploading...'); upload(f).then(function (r) { var c = (window.prompt('Photo caption (optional)') || '').replace(/[\]\n]/g, ' '); insertBlock('![' + c + '](' + r.url + ')'); toast('Photo added'); }).catch(fail); }); } }, 'Photo'),
-        h('button', { type: 'button', onclick: function () { var u = window.prompt('YouTube or Vimeo link'); if (u) insertBlock('@[video](' + u.trim() + ')'); } }, 'Video'),
-        h('button', { type: 'button', onclick: function () { preview.hidden = !preview.hidden; body.hidden = !preview.hidden; this.textContent = preview.hidden ? 'Preview' : 'Edit'; refresh(); } }, 'Preview'));
-      function refresh() { if (!preview.hidden) preview.innerHTML = window.Markup.render(body.value); }
+      var SIZES3 = [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']];
+      var styleBar = h('div', { class: 'stylebar', role: 'group', 'aria-label': 'Text style' },
+        h('div', { class: 'sgroup' }, h('b', { text: 'Headline' }), swatch('hc', 'Headline'), sel('hs', 'Size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']]), sel('ha', 'Align', [['left', 'Left'], ['center', 'Centre']])),
+        h('div', { class: 'sgroup' }, h('b', { text: 'Summary' }), swatch('sc', 'Summary'), sel('ss', 'Size', SIZES3)),
+        h('div', { class: 'sgroup' }, h('b', { text: 'Story' }), swatch('bc', 'Story'), sel('bs', 'Size', SIZES3), sel('bf', 'Font', [['serif', 'Serif'], ['sans', 'Sans']])),
+        warnLine);
 
-      function save(forceStatus) {
-        var data = { title: title.value, summary: summary.value, body: body.value, author: author.value, category: category.value, cover: art.cover, coverCaption: caption.value, status: forceStatus || status.value, featured: featured.checked, breaking: breaking.checked, slug: slug.value, publishedAt: (forceStatus || status.value) === 'published' && date.value ? new Date(date.value).toISOString() : null };
+      var coverMode = h('select', { id: 's-cm' }, [['wide', 'Wide (cropped)'], ['full', 'Full photo'], ['hide', 'Hide']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+      coverMode.value = L.cm; coverMode.addEventListener('change', function () { L.cm = coverMode.value; mark(); });
+
+      // ----- publishing -----
+      function radio(value, label, help) {
+        var r = h('input', { type: 'radio', name: 'vis', value: value }); r.checked = vis === value;
+        r.addEventListener('change', function () { vis = value; mark(); });
+        return h('label', { class: 'opt' }, r, h('span', null, h('b', { text: label }), h('span', { class: 'muted small', style: 'display:block', text: help })));
+      }
+      dateBox.appendChild(h('label', { for: 'date' }, 'Publish date and time'));
+      dateBox.appendChild(date);
+      dateBox.appendChild(h('p', { class: 'muted small', text: 'A later time schedules the story.' }));
+
+      function save() {
+        if (!title.value.trim()) { title.focus(); return toast('Write a headline first.', true); }
+        var live = vis === 'live';
+        var data = { title: title.value, summary: summary.value, body: body.value, author: author.value, category: category.value, cover: art.cover, coverCaption: caption.value, status: live ? 'published' : 'draft', featured: featured.checked, breaking: breaking.checked, slug: slug.value, look: L,
+          publishedAt: live ? (dateTouched && date.value ? new Date(date.value).toISOString() : (art.publishedAt || null)) : null };
+        saveBtns.forEach(function (b) { b.disabled = true; });
         var req = art._id ? api('PUT', '/api/articles/' + art._id, data) : api('POST', '/api/articles', data);
         return req.then(function (j) {
-          var wasNew = !art._id; art = j.article; toast(art.status === 'published' ? 'Published' : 'Draft saved');
+          var wasNew = !art._id, wasLive = art.status === 'published';
+          art = j.article; art.look = Object.assign({}, LOOK, art.look || {});
+          dirty = false; window.onbeforeunload = null;
+          toast(art.status !== 'published' ? 'Draft saved' : (new Date(art.publishedAt) > new Date() ? 'Scheduled' : (wasLive ? 'Changes saved' : 'Published')));
           if (wasNew) history.replaceState(null, '', '#edit/' + art._id);
           page = 'edit/' + art._id; build();
-        }).catch(fail);
+        }).catch(function (e) { saveBtns.forEach(function (b) { b.disabled = false; }); fail(e); });
       }
-      main.appendChild(h('div', { class: 'bar' }, h('h1', { text: art._id ? 'Edit story' : 'New story' }),
-        h('div', null,
-          art._id ? h('a', { class: 'btn ghost', href: '/article/' + art.slug, target: '_blank', rel: 'noopener', style: 'margin-right:6px' }, art.status === 'published' ? 'View' : 'Preview') : null,
-          h('button', { class: 'ghost', style: 'margin-right:6px', onclick: function () { save('draft'); } }, 'Save draft'),
-          h('button', { onclick: function () { save('published'); } }, art.status === 'published' ? 'Update story' : 'Publish'))));
+      function saveButton() { var b = h('button', { type: 'button', class: 'primary', onclick: save }); saveBtns.push(b); return b; }
+      document.onkeydown = function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && document.getElementById('title')) { e.preventDefault(); save(); } };
+
+      // ----- page -----
+      main.appendChild(h('div', { class: 'bar' },
+        h('div', null, h('a', { href: '#articles', class: 'back' }, 'All stories'), h('h1', null, art._id ? 'Edit story ' : 'New story ', chip)),
+        h('div', { class: 'bar-actions' }, dirtyNote,
+          art._id ? h('a', { class: 'btn ghost', href: '/article/' + art.slug, target: '_blank', rel: 'noopener' }, art.status === 'published' ? 'View on site' : 'Preview on site') : null,
+          saveButton())));
       main.appendChild(h('div', { class: 'editor' },
-        h('div', null, h('div', { class: 'card' },
-          h('label', { for: 'title' }, 'Headline'), title,
-          h('label', { for: 'summary' }, 'Summary'), summary,
-          h('label', { for: 'body' }, 'Story'), tools, body, preview)),
-        h('div', null,
-          h('div', { class: 'card' }, h('h3', { text: 'Publishing' }), h('label', { for: 'status' }, 'Status'), status, h('label', { for: 'date' }, 'Publish date and time'), date, h('p', { class: 'muted small', text: 'Pick a future time to schedule the story.' }),
-            h('label', { class: 'check' }, featured, 'Top story on the front page'), h('label', { class: 'check' }, breaking, 'Show in breaking news bar')),
-          h('div', { class: 'card' }, h('h3', { text: 'Details' }), h('label', { for: 'category' }, 'Section'), category, h('label', { for: 'author' }, 'Byline'), author, h('label', { for: 'slug' }, 'Web address ending'), slug),
-          h('div', { class: 'card' }, h('h3', { text: 'Cover photo' }), coverBox, h('label', { for: 'caption' }, 'Caption'), caption),
-          h('div', { class: 'help' }, h('b', { text: 'Writing tips' }), h('br'), 'Leave a blank line between paragraphs. ', h('code', { text: '## Heading' }), ' ', h('code', { text: '> quote' }), ' ', h('code', { text: '- list' }), '. Use the Photo and Video buttons to add pictures and YouTube or Vimeo clips.'))));
+        h('div', { class: 'edit-main' }, h('div', { class: 'card' },
+          styleBar,
+          h('div', { class: 'lbl' }, h('label', { for: 'title' }, 'Headline'), titleCount),
+          title,
+          h('div', { class: 'lbl' }, h('label', { for: 'summary' }, 'Summary'), summaryCount),
+          summary,
+          h('div', { class: 'lbl' }, h('label', { for: 'body' }, 'Story'), h('div', { class: 'tabs', role: 'tablist' }, tabWrite, tabPrev)),
+          tools, body, preview,
+          h('details', { class: 'howto' }, h('summary', null, 'Formatting help'),
+            h('ul', null,
+              h('li', null, 'Blank line = new paragraph.'),
+              h('li', null, 'Select words, then press a toolbar button.'),
+              h('li', null, 'Typed codes: ', h('code', { text: '{red|words}' }), ' ', h('code', { text: '{hl|words}' }), ' ', h('code', { text: '**bold**' }), ' ', h('code', { text: '*italic*' })))))),
+        h('div', { class: 'edit-side' },
+          h('div', { class: 'card' }, h('h3', { text: 'Publish' }),
+            radio('draft', 'Draft', 'Only your team sees it'),
+            radio('live', 'Live', 'Everyone can read it'),
+            dateBox, h('p', null, saveButton())),
+          h('div', { class: 'card' }, h('h3', { text: 'Details' }),
+            h('label', { for: 'category' }, 'Section'), category,
+            h('label', { for: 'author' }, 'Byline'), author,
+            h('label', { for: 'slug' }, 'Web address'), h('div', { class: 'slugrow' }, h('span', { class: 'muted small', text: '/article/' }), slug)),
+          h('div', { class: 'card' }, h('h3', { text: 'Cover photo' }), coverBox,
+            h('label', { for: 'caption' }, 'Caption and credit'), caption,
+            h('label', { for: 's-cm' }, 'Show on story page'), coverMode),
+          h('div', { class: 'card' }, h('h3', { text: 'Placement' }),
+            h('label', { class: 'opt' }, featured, h('span', null, h('b', { text: 'Top story' }), h('span', { class: 'muted small', style: 'display:block', text: 'Big, at the top of the front page' }))),
+            h('label', { class: 'opt' }, breaking, h('span', null, h('b', { text: 'Breaking news bar' }), h('span', { class: 'muted small', style: 'display:block', text: 'Headline moves in the bar under the menu' })))))));
+      updateBar();
     }
   }
 

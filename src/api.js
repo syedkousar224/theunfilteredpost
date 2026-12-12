@@ -84,6 +84,13 @@ router.get('/api/articles/:id', async (req, res) => {
   res.json({ article: a });
 });
 
+const pick = (v, allowed, dflt) => (allowed.includes(v) ? v : dflt);
+const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : '');
+function cleanLook(l) {
+  l = l && typeof l === 'object' ? l : {};
+  return { hc: hex(l.hc), sc: hex(l.sc), bc: hex(l.bc), hs: pick(l.hs, ['small', 'normal', 'large', 'xl'], 'normal'), ss: pick(l.ss, ['small', 'normal', 'large'], 'normal'), bs: pick(l.bs, ['small', 'normal', 'large'], 'normal'), bf: pick(l.bf, ['serif', 'sans'], 'serif'), cm: pick(l.cm, ['wide', 'full', 'hide'], 'wide'), ha: pick(l.ha, ['left', 'center'], 'left') };
+}
+
 async function cleanArticle(b, existing) {
   const title = str(b.title, 200);
   if (!title) throw new HttpError(400, 'Add a headline before saving.');
@@ -100,7 +107,7 @@ async function cleanArticle(b, existing) {
     const given = b.publishedAt ? new Date(b.publishedAt) : null;
     publishedAt = given && !isNaN(given) ? given : publishedAt || new Date();
   }
-  return { title, summary: str(b.summary, 300), body, author: str(b.author, 80), category, cover, coverCaption: str(b.coverCaption, 200), status, featured: bool(b.featured), breaking: bool(b.breaking), publishedAt: publishedAt || null };
+  return { title, summary: str(b.summary, 300), body, author: str(b.author, 80), category, cover, coverCaption: str(b.coverCaption, 200), status, featured: bool(b.featured), breaking: bool(b.breaking), look: cleanLook(b.look), publishedAt: publishedAt || null };
 }
 
 router.post('/api/articles', async (req, res) => {

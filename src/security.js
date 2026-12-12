@@ -76,10 +76,10 @@ function clientIp(req) {
 }
 
 // ---------- headers ----------
-const CSP = [
+const cspFor = (nonce) => [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' https://fonts.googleapis.com",
+  "style-src 'self' 'nonce-" + nonce + "' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: https:",
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
@@ -91,7 +91,9 @@ const CSP = [
 ].join('; ');
 
 function setSecurityHeaders(res) {
-  res.setHeader('Content-Security-Policy', CSP);
+  // A fresh random value per request lets our own <style> blocks (story colours) through, and nothing else.
+  res.nonce = crypto.randomBytes(16).toString('base64');
+  res.setHeader('Content-Security-Policy', cspFor(res.nonce));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');

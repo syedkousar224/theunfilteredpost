@@ -40,7 +40,7 @@ async function base(req) {
   const { settings, categories, catMap } = await shared();
   const ticker = await db.articles.find({ ...live(), breaking: true }, { sort: { publishedAt: -1 }, limit: 6, projection: NOBODY });
   const origin = originOf(req);
-  return { settings, categories, catMap, origin, page: { settings, categories, ticker, origin, v: VERSION } };
+  return { settings, categories, catMap, origin, page: { settings, categories, ticker, origin, v: VERSION, nonce: req.nonce } };
 }
 
 // Content for the right-hand column on inner pages.

@@ -28,6 +28,7 @@ async function seed() {
 const server = http.createServer(async (req, res) => {
   extend(res);
   sec.setSecurityHeaders(res);
+  req.nonce = res.nonce;
   try {
     const pathname = req.url.split('?')[0];
     if (!['GET', 'HEAD', 'POST', 'PUT', 'DELETE'].includes(req.method)) throw new HttpError(405, 'Method not allowed.');
