@@ -11,7 +11,7 @@ const cloud = require('./cloud');
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const bool = (v) => v === true || v === 'true';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
-const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'story';
+const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 80).replace(/-+$/, '') || 'story';
 const limit = (req, name, n, ms) => { if (!sec.rateLimit(name + ':' + sec.clientIp(req), n, ms)) throw new HttpError(429, 'Too many tries. Please wait a few minutes.'); };
 const safeUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role, disabled: !!u.disabled });
 
@@ -287,7 +287,7 @@ router.put('/api/me/password', async (req, res) => {
 });
 
 // ================= settings =================
-const SETTING_KEYS = ['siteName', 'tagline', 'about', 'contact', 'privacy', 'moderateComments'];
+const SETTING_KEYS = ['siteName', 'tagline', 'about', 'contact', 'privacy', 'moderateComments', 'gaId', 'supportOn', 'supportTitle', 'supportText', 'supportButton', 'supportUrl', 'upiId', 'supportQr'];
 router.get('/api/settings', async (req, res) => {
   await requireUser(req);
   const { settings } = await pages.shared();
@@ -298,9 +298,25 @@ router.get('/api/settings', async (req, res) => {
 router.put('/api/settings', async (req, res) => {
   await requireUser(req, 'admin');
   const b = await readJson(req, 100 * 1024);
+  if (b.gaId !== undefined) {
+    b.gaId = String(b.gaId).trim().toUpperCase();
+    if (b.gaId && !/^G-[A-Z0-9]{4,16}$/.test(b.gaId)) throw new HttpError(400, 'The Google Analytics ID should look like G-ABC123XYZ4. Leave it empty to turn tracking off.');
+  }
+  if (b.supportUrl !== undefined) {
+    b.supportUrl = String(b.supportUrl).trim();
+    if (b.supportUrl && !/^https:\/\/[^\s"'<>]{4,300}$/i.test(b.supportUrl)) throw new HttpError(400, 'The support link must start with https:// (for example your Buy Me a Coffee or Razorpay page).');
+  }
+  if (b.upiId !== undefined) {
+    b.upiId = String(b.upiId).trim();
+    if (b.upiId && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(b.upiId)) throw new HttpError(400, 'The UPI ID should look like name@bank.');
+  }
+  if (b.supportQr) {
+    b.supportQr = String(b.supportQr).trim();
+    if (!(await db.images.findOne({ _id: b.supportQr }, { projection: { data: 0 } }))) b.supportQr = '';
+  } else if (b.supportQr !== undefined) b.supportQr = '';
   for (const k of SETTING_KEYS) {
     if (b[k] === undefined) continue;
-    const value = k === 'moderateComments' ? bool(b[k]) : str(b[k], k === 'siteName' || k === 'tagline' ? 120 : 20000) || DEFAULTS[k];
+    const value = ['gaId', 'supportUrl', 'upiId', 'supportQr'].includes(k) ? b[k] : (k === 'moderateComments' || k === 'supportOn') ? bool(b[k]) : str(b[k], k === 'siteName' || k === 'tagline' ? 120 : 20000) || DEFAULTS[k];
     await db.settings.deleteOne({ _id: k });
     await db.settings.insertOne({ _id: k, value });
   }

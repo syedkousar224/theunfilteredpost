@@ -36,6 +36,15 @@
     });
   });
 
+  document.querySelectorAll('[data-copy-text]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = b.getAttribute('data-copy-text'), label = b.textContent;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = label; }, 2000); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this', text); });
+      else window.prompt('Copy this', text);
+    });
+  });
+
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
       var url = b.getAttribute('data-copy');

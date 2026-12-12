@@ -78,12 +78,12 @@ function clientIp(req) {
 // ---------- headers ----------
 const cspFor = (nonce) => [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com",
   "style-src 'self' 'nonce-" + nonce + "' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: https:",
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
-  "connect-src 'self'",
+  "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

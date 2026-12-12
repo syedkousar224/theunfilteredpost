@@ -31,6 +31,11 @@ const server = http.createServer(async (req, res) => {
   req.nonce = res.nonce;
   try {
     const pathname = req.url.split('?')[0];
+    // Send visitors who arrive on the old *.onrender.com address to the real domain.
+    if (config.siteUrl && /\.onrender\.com$/i.test(String(req.headers.host || '').split(':')[0]) && pathname !== '/healthz') {
+      return res.redirect(config.siteUrl + req.url, 301);
+    }
+    if (pathname === '/healthz') return res.text('ok');
     if (!['GET', 'HEAD', 'POST', 'PUT', 'DELETE'].includes(req.method)) throw new HttpError(405, 'Method not allowed.');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !sec.sameOrigin(req)) throw new HttpError(403, 'Blocked: request came from another site.');
     const m = router.match(req.method, pathname);

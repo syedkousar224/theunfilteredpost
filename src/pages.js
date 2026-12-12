@@ -119,6 +119,13 @@ for (const [p, key, title] of [['/about', 'about', 'About us'], ['/contact', 'co
   });
 }
 
+// ---- support / donations (only when switched on in Settings) ----
+router.get('/support', async (req, res) => {
+  const ctx = await base(req);
+  if (!R.supportOn(ctx.settings)) return notFound(req, res, ctx);
+  res.html(R.supportPage({ ...ctx, ...(await sideData()) }), 200, { 'Cache-Control': 'public, max-age=60' });
+});
+
 // ---- images ----
 router.get('/img/:id', async (req, res) => {
   if (!/^[a-f0-9]{8,32}$/i.test(req.params.id)) return res.text('Not found', 'text/plain', 404);

@@ -537,19 +537,40 @@
     main.appendChild(h('div', { class: 'bar' }, h('h1', { text: 'Settings' })));
     api('GET', '/api/settings').then(function (j) {
       var s = j.settings;
+      var qr = s.supportQr || '';
+      var qrBox = h('div');
+      function drawQr() {
+        clear(qrBox);
+        if (qr) qrBox.appendChild(h('img', { src: '/img/' + qr, alt: 'QR code', style: 'width:140px;height:140px;background:#fff;padding:6px;border:1px solid var(--rule);display:block;margin-bottom:8px' }));
+        qrBox.appendChild(h('button', { type: 'button', class: 'ghost', onclick: function () { pickFile(function (file) { toast('Uploading...'); upload(file).then(function (r) { qr = r.id; drawQr(); toast('QR code added. Press Save settings.'); }).catch(fail); }); } }, qr ? 'Replace QR code' : 'Upload QR code image'));
+        if (qr) qrBox.appendChild(h('button', { type: 'button', class: 'ghost', style: 'margin-left:6px', onclick: function () { qr = ''; drawQr(); } }, 'Remove'));
+      }
+      drawQr();
       var f = h('form', { class: 'card', onsubmit: function (e) {
         e.preventDefault();
-        api('PUT', '/api/settings', { siteName: f.siteName.value, tagline: f.tagline.value, about: f.about.value, contact: f.contact.value, privacy: f.privacy.value, moderateComments: f.mod.checked }).then(function () { toast('Settings saved'); }).catch(fail);
+        api('PUT', '/api/settings', { siteName: f.siteName.value, tagline: f.tagline.value, about: f.about.value, contact: f.contact.value, privacy: f.privacy.value, moderateComments: f.mod.checked, gaId: f.gaId.value, supportOn: f.supportOn.checked, supportTitle: f.supportTitle.value, supportText: f.supportText.value, supportButton: f.supportButton.value, supportUrl: f.supportUrl.value, upiId: f.upiId.value, supportQr: qr }).then(function () { toast('Settings saved'); }).catch(fail);
       } },
         h('label', { for: 'siteName' }, 'Site name'), h('input', { type: 'text', id: 'siteName', name: 'siteName', value: s.siteName }),
         h('label', { for: 'tagline' }, 'Tagline'), h('input', { type: 'text', id: 'tagline', name: 'tagline', value: s.tagline }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'mod', checked: !!s.moderateComments }), 'Hold new comments until an editor approves them'),
+        h('h2', { style: 'margin-top:22px', text: 'Support and donations' }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'supportOn', checked: !!s.supportOn }), 'Show a "Support us" page and button on the site'),
+        h('label', { for: 'supportButton' }, 'Button text'), h('input', { type: 'text', id: 'supportButton', name: 'supportButton', value: s.supportButton, maxlength: 40 }),
+        h('label', { for: 'supportTitle' }, 'Page title'), h('input', { type: 'text', id: 'supportTitle', name: 'supportTitle', value: s.supportTitle, maxlength: 120 }),
+        h('label', { for: 'supportText' }, 'Message to readers'), h('textarea', { id: 'supportText', name: 'supportText', rows: 4 }),
+        h('label', { for: 'supportUrl' }, 'Payment link (optional)'), h('input', { type: 'text', id: 'supportUrl', name: 'supportUrl', value: s.supportUrl || '', placeholder: 'https://www.buymeacoffee.com/yourname' }),
+        h('p', { class: 'muted small', text: 'A page from Buy Me a Coffee, Ko-fi, Razorpay or similar. Must start with https://' }),
+        h('label', { for: 'upiId' }, 'UPI ID (optional)'), h('input', { type: 'text', id: 'upiId', name: 'upiId', value: s.upiId || '', placeholder: 'yourname@bank', autocomplete: 'off' }),
+        h('label', null, 'UPI QR code image (optional)'), qrBox,
+        h('p', { class: 'muted small', text: 'Turn it on and fill in at least one of: payment link, UPI ID or QR code.' }),
+        h('label', { for: 'gaId' }, 'Google Analytics measurement ID'), h('input', { type: 'text', id: 'gaId', name: 'gaId', value: s.gaId || '', placeholder: 'G-ABC123XYZ4', autocomplete: 'off' }),
+        h('p', { class: 'muted small', text: 'Optional. Starts Google Analytics on every page. Leave empty to keep tracking off.' }),
         h('label', { for: 'about' }, 'About us page'), h('textarea', { id: 'about', name: 'about', rows: 6 }),
         h('label', { for: 'contact' }, 'Contact page'), h('textarea', { id: 'contact', name: 'contact', rows: 5 }),
         h('label', { for: 'privacy' }, 'Privacy page'), h('textarea', { id: 'privacy', name: 'privacy', rows: 7 }),
         h('p', { class: 'muted small', text: 'These pages use the same writing style as stories: blank lines between paragraphs, ## for headings.' }),
         h('p', null, h('button', { type: 'submit' }, 'Save settings')));
-      f.about.value = s.about; f.contact.value = s.contact; f.privacy.value = s.privacy;
+      f.about.value = s.about; f.contact.value = s.contact; f.privacy.value = s.privacy; f.supportText.value = s.supportText;
       main.appendChild(f);
       api('GET', '/api/storage').then(function (st) {
         var msg = h('p', { class: 'muted', text: st.cloud ? (st.inDatabase ? st.inDatabase + ' photos are still stored in the database.' : 'All photos are on the photo host.') : 'Photos are stored in the database. To use a free photo host, add CLOUDINARY_URL on Render (see the README).' });

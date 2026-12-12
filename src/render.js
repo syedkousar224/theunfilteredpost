@@ -9,6 +9,14 @@ const DEFAULTS = {
   contact: 'You can reach the newsroom by email. Add your address and phone number in Settings, in the admin panel.',
   privacy: '## Privacy\n\nWe store the email addresses people give us for the newsletter, and the name and comment of people who comment. We do not sell this information. To remove your details, write to us.',
   moderateComments: true,
+  gaId: '',
+  supportOn: false,
+  supportTitle: 'Support The Unfiltered Post',
+  supportText: 'We want to keep our reporting free for everyone to read. If you value what we do, you can help us with a small contribution. Every bit goes towards keeping the site running and covering more stories.',
+  supportButton: 'Support us',
+  supportUrl: '',
+  upiId: '',
+  supportQr: '',
   timezone: 'Asia/Kolkata',
 };
 
@@ -65,23 +73,26 @@ function layout(o) {
     '<meta property="og:url" content="' + esc(canonical) + '">\n' +
     '<meta property="og:image" content="' + esc(img) + '">\n' +
     '<meta name="twitter:card" content="summary_large_image">\n' +
-    '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">\n' +
+    '<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">\n' +
+    '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">\n' +
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
     '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">\n' +
     '<link rel="stylesheet" href="' + asset('css/site.css') + '?v=' + o.v + '">\n' +
     (o.headStyle ? '<style nonce="' + esc(o.nonce || '') + '">' + o.headStyle + '</style>\n' : '') +
     (o.jsonld ? '<script type="application/ld+json">' + jsonLd(o.jsonld) + '</script>\n' : '') +
     '</head>\n<body>\n<a class="skip" href="#main">Skip to the news</a>\n' +
-    '<header class="masthead">\n<div class="wrap">\n<div class="utility"><span class="today">' + esc(today(s.timezone)) + '</span><span class="util-links"><a href="/search">Search</a><a href="/#subscribe">Newsletter</a><a href="/rss.xml">RSS</a></span></div>\n' +
-    '<a class="wordmark" href="/" aria-label="' + esc(s.siteName) + ', home">' + esc(s.siteName) + '</a>\n' +
+    '<header class="masthead">\n<div class="wrap">\n<div class="utility"><span class="today">' + esc(today(s.timezone)) + '</span><span class="util-links"><a href="/search">Search</a><a href="/#subscribe">Newsletter</a>' + (supportOn(s) ? '<a href="/support">' + esc(s.supportButton) + '</a>' : '') + '</span></div>\n' +
+    '<a class="wordmark" href="/" aria-label="' + esc(s.siteName) + ', home"><img class="logo" src="/static/logo.png" alt="" width="44" height="52">' + esc(s.siteName) + '</a>\n' +
     '</div>\n<nav class="catnav" aria-label="Sections"><div class="wrap"><a href="/"' + (o.active === 'home' ? ' aria-current="page"' : '') + '>Home</a>' + nav + '</div></nav>\n' + ticker + '</header>\n' +
     '<main id="main" class="wrap">\n' + o.body + '\n</main>\n' +
     '<footer class="footer"><div class="wrap">\n' +
-    '<div class="foot-brand"><div class="wordmark small">' + esc(s.siteName) + '</div><p>' + esc(s.tagline) + '</p></div>\n' +
+    '<div class="foot-brand"><div class="wordmark small"><img class="logo" src="/static/logo.png" alt="" width="28" height="33">' + esc(s.siteName) + '</div><p>' + esc(s.tagline) + '</p></div>\n' +
     '<div class="foot-col"><b>Sections</b>' + o.categories.map((c) => '<a href="/category/' + esc(c.slug) + '">' + esc(c.name) + '</a>').join('') + '</div>\n' +
-    '<div class="foot-col"><b>The paper</b><a href="/about">About us</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/rss.xml">RSS feed</a></div>\n' +
+    '<div class="foot-col"><b>The paper</b><a href="/about">About us</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a>' + (supportOn(s) ? '<a href="/support">' + esc(s.supportButton) + '</a>' : '') + '<a href="/rss.xml">RSS feed</a></div>\n' +
     '</div><div class="wrap fine">&copy; ' + new Date().getFullYear() + ' ' + esc(s.siteName) + '. All rights reserved.</div></footer>\n' +
-    '<script src="' + asset('js/site.js') + '?v=' + o.v + '"></script>\n</body>\n</html>';
+    '<script src="' + asset('js/site.js') + '?v=' + o.v + '"></script>\n' +
+    (/^G-[A-Z0-9]{4,16}$/.test(s.gaId || '') ? '<script async src="https://www.googletagmanager.com/gtag/js?id=' + esc(s.gaId) + '"></script>\n<script src="' + asset('js/ga.js') + '?v=' + o.v + '" data-id="' + esc(s.gaId) + '"></script>\n' : '') +
+    '</body>\n</html>';
 }
 
 // ---------- small pieces ----------
@@ -97,6 +108,12 @@ function when(a, tz) {
   return '<time datetime="' + new Date(a.publishedAt).toISOString() + '">' + esc(r || fmtDate(a.publishedAt, tz)) + '</time>';
 }
 
+const supportOn = (s) => !!(s.supportOn && (s.supportUrl || s.upiId || s.supportQr));
+function supportBox(s) {
+  if (!supportOn(s)) return '';
+  return '<section class="supportbox"><h2>' + esc(s.supportTitle) + '</h2><p>Independent news, free to read. Help us keep going.</p><a class="btn" href="/support">' + esc(s.supportButton) + '</a></section>';
+}
+
 function subscribeBox() {
   return '<section class="subscribe" id="subscribe"><h2>Get the day\'s news by email</h2><p>One short email with the stories that matter. No spam, and you can leave any time.</p>' +
     '<form class="sub-form" data-subscribe novalidate><label class="sr" for="sub-email">Email address</label><input id="sub-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required>' +
@@ -108,7 +125,7 @@ function sideBlock(ctx) {
   return '<aside class="side" aria-label="More from ' + esc(s.siteName) + '">' +
     (alsoRead.length ? '<section class="also"><h2 class="section-title">Also read</h2>' + alsoRead.map((a) => '<article class="top-item"><div>' + kicker(a, catMap) + '<h3><a href="' + href(a) + '">' + esc(a.title) + '</a></h3><p class="meta">' + when(a, s.timezone) + '</p></div>' + thumb(a, 'sm') + '</article>').join('') + '</section>' : '') +
     (mostRead.length ? '<section class="most"><h2 class="section-title">Most read</h2><ol>' + mostRead.map((a) => '<li><a href="' + href(a) + '">' + esc(a.title) + '</a></li>').join('') + '</ol></section>' : '') +
-    subscribeBox() + '</aside>';
+    supportBox(s) + subscribeBox() + '</aside>';
 }
 function withSide(html, ctx) { return '<div class="with-side"><div class="main-col">' + html + '</div>' + sideBlock(ctx) + '</div>'; }
 
@@ -133,7 +150,7 @@ function homePage(ctx) {
       latest.map((a) => '<article class="row">' + '<div class="row-text">' + kicker(a, catMap) + '<h3><a href="' + href(a) + '">' + esc(a.title) + '</a></h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') + '<p class="meta">' + (a.author ? esc(a.author) + ' &middot; ' : '') + when(a, s.timezone) + '</p></div>' + thumb(a) + '</article>').join('') +
       '</section>\n<aside class="side">' +
       (mostRead.length ? '<section class="most"><h2 class="section-title">Most read</h2><ol>' + mostRead.map((a) => '<li><a href="' + href(a) + '">' + esc(a.title) + '</a></li>').join('') + '</ol></section>' : '') +
-      subscribeBox() + '</aside>\n</div>\n';
+      supportBox(s) + subscribeBox() + '</aside>\n</div>\n';
 
     html += sections.map((sec) => '<section class="cat-block"><h2 class="section-title"><a href="/category/' + esc(sec.category.slug) + '">' + esc(sec.category.name) + '</a></h2><div class="cat-grid">' +
       sec.items.map((a, i) => '<article class="' + (i === 0 ? 'cat-first' : 'cat-item') + '">' + (i === 0 ? thumb(a, 'wide') : '') + '<h3><a href="' + href(a) + '">' + esc(a.title) + '</a></h3>' + (i === 0 && a.summary ? '<p>' + esc(a.summary) + '</p>' : '') + '<p class="meta">' + when(a, s.timezone) + '</p></article>').join('') +
@@ -186,7 +203,7 @@ function articlePage(ctx) {
   const ld = {
     '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title.slice(0, 110),
     datePublished: new Date(a.publishedAt).toISOString(), dateModified: new Date(a.updatedAt || a.publishedAt).toISOString(),
-    author: { '@type': 'Person', name: a.author || s.siteName }, publisher: { '@type': 'Organization', name: s.siteName },
+    author: { '@type': 'Person', name: a.author || s.siteName }, publisher: { '@type': 'Organization', name: s.siteName, logo: { '@type': 'ImageObject', url: origin + '/static/icon-192.png' } },
     mainEntityOfPage: origin + '/article/' + a.slug, description: a.summary || Markup.plain(a.body).slice(0, 200),
   };
   if (a.cover) ld.image = [origin + imgUrl(a.cover)];
@@ -218,6 +235,19 @@ function searchPage(ctx) {
   return layout({ ...ctx.page, body: withSide(body, ctx), path: '/search', title: 'Search', noindex: true });
 }
 
+function supportPage(ctx) {
+  const s = ctx.settings;
+  const upi = s.upiId ? 'upi://pay?pa=' + encodeURIComponent(s.upiId) + '&pn=' + encodeURIComponent(s.siteName) + '&cu=INR' : '';
+  const body = '<article class="story plain"><header class="story-head"><h1>' + esc(s.supportTitle) + '</h1></header><div class="prose">' + Markup.render(s.supportText) + '</div>' +
+    '<div class="support-options">' +
+    (s.supportUrl ? '<p><a class="btn" href="' + esc(s.supportUrl) + '" target="_blank" rel="noopener nofollow">' + esc(s.supportButton) + '</a></p>' : '') +
+    (s.upiId ? '<div class="upi"><h2>Pay with UPI</h2>' + (s.supportQr ? '<img class="qr" src="' + imgUrl(s.supportQr) + '" alt="UPI QR code for ' + esc(s.siteName) + '" width="220" height="220">' : '') +
+      '<p>UPI ID: <b class="upi-id">' + esc(s.upiId) + '</b> <button type="button" class="linkbtn" data-copy-text="' + esc(s.upiId) + '">Copy</button></p>' +
+      '<p><a class="btn alt" href="' + esc(upi) + '">Open in a UPI app (phone)</a></p></div>' : (s.supportQr ? '<div class="upi"><img class="qr" src="' + imgUrl(s.supportQr) + '" alt="Payment QR code" width="220" height="220"></div>' : '')) +
+    '</div><p class="muted small">Contributions are voluntary and do not influence our reporting.</p></article>';
+  return layout({ ...ctx.page, body: withSide(body, ctx), path: '/support', title: s.supportTitle });
+}
+
 function staticPage(ctx, title, markup, path) {
   const body = '<article class="story plain"><header class="story-head"><h1>' + esc(title) + '</h1></header><div class="prose">' + Markup.render(markup) + '</div></article>';
   return layout({ ...ctx.page, body: withSide(body, ctx), path, title });
@@ -228,4 +258,4 @@ function notFoundPage(ctx) {
   return layout({ ...ctx.page, body, title: 'Page not found', noindex: true, path: '/' });
 }
 
-module.exports = { LOOK_DEFAULT, DEFAULTS, homePage, articlePage, categoryPage, searchPage, staticPage, notFoundPage, esc, fmtDate };
+module.exports = { supportPage, supportOn, LOOK_DEFAULT, DEFAULTS, homePage, articlePage, categoryPage, searchPage, staticPage, notFoundPage, esc, fmtDate };
