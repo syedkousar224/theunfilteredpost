@@ -76,7 +76,7 @@ function layout(o) {
     '<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">\n' +
     '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">\n' +
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
-    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">\n' +
+    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">\n' +
     '<script src="' + asset('js/theme.js') + '?v=' + o.v + '"></script>\n' +
     '<link rel="stylesheet" href="' + asset('css/site.css') + '?v=' + o.v + '">\n' +
     (o.headStyle ? '<style nonce="' + esc(o.nonce || '') + '">' + o.headStyle + '</style>\n' : '') +

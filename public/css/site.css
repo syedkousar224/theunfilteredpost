@@ -11,6 +11,7 @@
   --danger: #b3261e;
   --head: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --text: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --brand: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --max: 1240px;
 }
@@ -43,7 +44,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .utility { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0 0; font-size: 0.82rem; color: var(--muted); }
 .util-links { display: flex; gap: 18px; }
 .util-links a:hover { color: var(--ink); }
-.wordmark { display: block; font-family: var(--head); font-weight: 900; font-size: clamp(1.9rem, 6vw, 3.4rem); line-height: 1; letter-spacing: -0.01em; padding: 6px 0 12px; }
+.wordmark { display: block; font-family: var(--brand); font-weight: 800; font-size: clamp(1.6rem, 5.2vw, 3.2rem); line-height: 1; letter-spacing: 0; padding: 6px 0 12px; }
 .wordmark:hover { text-decoration: none; }
 .wordmark { display: flex; align-items: center; gap: 0.18em; }
 .wordmark .logo { height: 1.05em; width: auto; flex: none; }
@@ -84,7 +85,7 @@ h1, h2, h3 { font-family: var(--head); margin: 0; }
 .front { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 36px; padding-bottom: 30px; border-bottom: 1px solid var(--rule); }
 .lead-img { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--band); margin-bottom: 16px; border: 2px solid var(--mark); box-sizing: border-box; }
 .lead-img img { width: 100%; height: 100%; object-fit: cover; }
-.lead h1 { font-weight: 800; font-size: clamp(2.2rem, 5vw, 3.7rem); line-height: 1.02; letter-spacing: -0.015em; margin: 8px 0 10px; }
+.lead h1 { font-weight: 800; font-size: clamp(1.8rem, 3.8vw, 2.8rem); line-height: 1.08; letter-spacing: -0.015em; margin: 8px 0 10px; }
 .lead h1 a:hover { text-decoration: none; color: var(--link); }
 .dek { font-family: var(--text); font-size: 1.2rem; line-height: 1.4; color: var(--muted); margin: 0; }
 .rail-title { font-size: 1rem; font-weight: 800; margin: 0 0 4px; }
@@ -257,7 +258,8 @@ button:hover, .btn:hover { background: var(--link); border-color: var(--link); c
   .footer .wrap:first-child { grid-template-columns: 1fr 1fr; }
   .foot-brand { grid-column: 1 / -1; }
   .prose { font-size: 1.12rem; }
-  .utility .today { font-size: 0.78rem; }
+  .utility .today { display: none; }
+  .utility { justify-content: flex-end; }
   .ticker > .mark { margin-left: 16px; }
 }
 @media print { .masthead .utility, .catnav, .ticker, .share, .subscribe, .comments, .footer, .related { display: none; } }

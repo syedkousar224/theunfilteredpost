@@ -62,7 +62,9 @@ router.get('/', async (req, res) => {
   let lead = recent.find((a) => a.featured) || recent[0] || null;
   const rest = recent.filter((a) => lead && a._id !== lead._id);
   const top = rest.slice(0, 4);
-  const latest = rest.slice(4, 12);
+  // With only a few stories, the list below would be empty, so show the newest ones there too.
+  let latest = rest.slice(4, 12);
+  if (latest.length < 4) latest = rest.slice(0, 8);
   const mostRead = await db.articles.find({ ...live(), views: { $gt: 0 } }, { sort: { views: -1 }, limit: 5, projection: NOBODY });
   const sections = [];
   for (const c of ctx.categories) {
