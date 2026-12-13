@@ -375,7 +375,7 @@
       var styleBar = h('div', { class: 'stylebar', role: 'group', 'aria-label': 'Text style' },
         h('div', { class: 'sgroup' }, h('b', { text: 'Headline' }), swatch('hc', 'Headline'), sel('hs', 'Size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']]), sel('ha', 'Align', [['left', 'Left'], ['center', 'Centre']])),
         h('div', { class: 'sgroup' }, h('b', { text: 'Summary' }), swatch('sc', 'Summary'), sel('ss', 'Size', SIZES3)),
-        h('div', { class: 'sgroup' }, h('b', { text: 'Story' }), swatch('bc', 'Story'), sel('bs', 'Size', SIZES3), sel('bf', 'Font', [['serif', 'Serif'], ['sans', 'Sans']])),
+        h('div', { class: 'sgroup' }, h('b', { text: 'Story' }), swatch('bc', 'Story'), sel('bs', 'Size', SIZES3)),
         warnLine);
 
       var coverMode = h('select', { id: 's-cm' }, [['wide', 'Wide (cropped)'], ['full', 'Full photo'], ['hide', 'Hide']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));

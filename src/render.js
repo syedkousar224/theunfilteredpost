@@ -76,12 +76,14 @@ function layout(o) {
     '<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">\n' +
     '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">\n' +
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
-    '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">\n' +
+    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">\n' +
+    '<script src="' + asset('js/theme.js') + '?v=' + o.v + '"></script>\n' +
     '<link rel="stylesheet" href="' + asset('css/site.css') + '?v=' + o.v + '">\n' +
     (o.headStyle ? '<style nonce="' + esc(o.nonce || '') + '">' + o.headStyle + '</style>\n' : '') +
     (o.jsonld ? '<script type="application/ld+json">' + jsonLd(o.jsonld) + '</script>\n' : '') +
     '</head>\n<body>\n<a class="skip" href="#main">Skip to the news</a>\n' +
-    '<header class="masthead">\n<div class="wrap">\n<div class="utility"><span class="today">' + esc(today(s.timezone)) + '</span><span class="util-links"><a href="/search">Search</a><a href="/#subscribe">Newsletter</a>' + (supportOn(s) ? '<a href="/support">' + esc(s.supportButton) + '</a>' : '') + '</span></div>\n' +
+    '<header class="masthead">\n<div class="wrap">\n<div class="utility"><span class="today">' + esc(today(s.timezone)) + '</span><span class="util-links"><a href="/search">Search</a><a href="/#subscribe">Newsletter</a>' + (supportOn(s) ? '<a href="/support">' + esc(s.supportButton) + '</a>' : '') +
+    '<button type="button" class="theme-btn" data-theme-toggle aria-label="Switch between light and dark mode" title="Light / dark"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></span></div>\n' +
     '<a class="wordmark" href="/" aria-label="' + esc(s.siteName) + ', home"><img class="logo" src="/static/logo.png" alt="" width="44" height="52">' + esc(s.siteName) + '</a>\n' +
     '</div>\n<nav class="catnav" aria-label="Sections"><div class="wrap"><a href="/"' + (o.active === 'home' ? ' aria-current="page"' : '') + '>Home</a>' + nav + '</div></nav>\n' + ticker + '</header>\n' +
     '<main id="main" class="wrap">\n' + o.body + '\n</main>\n' +
@@ -127,7 +129,7 @@ function sideBlock(ctx) {
     (mostRead.length ? '<section class="most"><h2 class="section-title">Most read</h2><ol>' + mostRead.map((a) => '<li><a href="' + href(a) + '">' + esc(a.title) + '</a></li>').join('') + '</ol></section>' : '') +
     supportBox(s) + subscribeBox() + '</aside>';
 }
-function withSide(html, ctx) { return '<div class="with-side"><div class="main-col">' + html + '</div>' + sideBlock(ctx) + '</div>'; }
+function withSide(html, ctx, cls) { return '<div class="with-side' + (cls ? ' ' + cls : '') + '"><div class="main-col">' + html + '</div>' + sideBlock(ctx) + '</div>'; }
 
 // ---------- pages ----------
 function homePage(ctx) {
@@ -190,6 +192,7 @@ function articlePage(ctx) {
     (a.cover && look.cm !== 'hide' ? '<figure class="cover"><img src="' + imgUrl(a.cover) + '" alt="' + esc(a.coverCaption || '') + '" fetchpriority="high">' + (a.coverCaption ? '<figcaption>' + esc(a.coverCaption) + '</figcaption>' : '') + '</figure>' : '') +
     '<div class="share" aria-label="Share this story"><span>Share</span><a href="' + esc(sh.wa) + '" target="_blank" rel="noopener">WhatsApp</a><a href="' + esc(sh.fb) + '" target="_blank" rel="noopener">Facebook</a><a href="' + esc(sh.x) + '" target="_blank" rel="noopener">X</a><a href="' + esc(sh.tg) + '" target="_blank" rel="noopener">Telegram</a><button type="button" data-copy="' + esc(origin + '/article/' + a.slug) + '">Copy link</button></div>\n' +
     '<div class="prose">' + Markup.render(a.body) + '</div>\n</article>\n' +
+    (supportBox(s) ? '<div class="support-after">' + supportBox(s) + '</div>\n' : '') +
     (related.length ? '<section class="related"><h2 class="section-title">More in ' + esc(c ? c.name : 'the news') + '</h2><div class="rel-grid">' + related.map((r) => '<article>' + thumb(r, 'wide') + '<h3><a href="' + href(r) + '">' + esc(r.title) + '</a></h3><p class="meta">' + when(r, s.timezone) + '</p></article>').join('') + '</div></section>\n' : '') +
     '<section class="comments" id="comments"><h2 class="section-title">Comments (' + comments.length + ')</h2>' +
     (comments.length ? comments.map((m) => '<article class="comment"><b>' + esc(m.name) + '</b> <time>' + esc(fmtDate(m.createdAt, s.timezone)) + '</time><p>' + esc(m.text) + '</p></article>').join('') : '<p class="muted">No comments yet. Be the first to share your view.</p>') +
@@ -208,7 +211,7 @@ function articlePage(ctx) {
   };
   if (a.cover) ld.image = [origin + imgUrl(a.cover)];
 
-  return layout({ ...ctx.page, body: withSide(body, ctx), active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title, headStyle: lookCss(look),
+  return layout({ ...ctx.page, body: withSide(body, ctx, 'is-article'), active: c ? c.slug : '', path: '/article/' + a.slug, title: a.title, headStyle: lookCss(look),
     description: a.summary || Markup.plain(a.body).slice(0, 180), image: a.cover ? imgUrl(a.cover) : '', type: 'article', jsonld: ld });
 }
 
